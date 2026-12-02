@@ -1,1 +1,389 @@
-https://script.google.com/macros/s/AKfycbzxaPlehoYoQhv_z8x474aVtkhaSidLxBAL4gadjCNrnym-IUu2Q0tB4iUa5SR5OSrO/exec
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مراجع تعديلات الذكاء الاصطناعي</title>
+  <!-- Official Microsoft Office.js Library -->
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+      padding: 12px;
+      margin: 0;
+      background-color: #f7f9fc;
+      color: #222;
+    }
+    h3 { margin: 0 0 10px 0; color: #0f4c81; font-size: 16px; }
+    label { font-size: 12px; font-weight: bold; display: block; margin-bottom: 4px; }
+    input, textarea {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px;
+      margin-bottom: 10px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 13px;
+    }
+    button {
+      padding: 7px 10px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      font-weight: bold;
+      font-family: inherit;
+      font-size: 12px;
+    }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-primary { background: #0f4c81; color: #fff; width: 100%; margin-bottom: 10px; }
+    .btn-accept { background: #2e7d32; color: #fff; }
+    .btn-reject { background: #c62828; color: #fff; }
+    .btn-locate { background: #e0e0e0; color: #333; }
+    .warning-banner {
+      display: none;
+      background: #fff3cd;
+      color: #856404;
+      padding: 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      margin-bottom: 10px;
+      border: 1px solid #ffeeba;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-bottom: 6px;
+      font-weight: bold;
+    }
+    .badge-comment { background: #fff3cd; color: #856404; }
+    .badge-change { background: #d1ecf1; color: #0c5460; }
+    .context-text {
+      font-size: 12px;
+      color: #555;
+      background: #f1f1f1;
+      padding: 6px;
+      border-radius: 4px;
+      margin: 6px 0;
+      line-height: 1.5;
+    }
+    .ai-text { font-weight: bold; margin: 4px 0; color: #111; font-size: 13px; }
+    .actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    #status { font-size: 12px; color: #555; margin-bottom: 10px; }
+    /* Rejection Modal */
+    #modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      padding: 16px;
+      z-index: 1000;
+    }
+    .modal-content {
+      background: #fff;
+      padding: 15px;
+      border-radius: 8px;
+      margin-top: 30px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+  </style>
+</head>
+<body>
+  <h3>مراجعة تعديلات الذكاء الاصطناعي</h3>
+
+  <div id="apiWarning" class="warning-banner">
+    تنبيه: إصدار الوورد الحالي قديم ولا يدعم قراءة Track Changes برمجياً (يتم عرض التعليقات فقط). يُنصح باستخدام Office 2021 أو Microsoft 365.
+  </div>
+
+  <label for="reviewerName">اسم المدقق:</label>
+  <input type="text" id="reviewerName" placeholder="اكتب اسمك هنا..." />
+
+  <button class="btn-primary" id="refreshBtn" onclick="loadItems()">🔄 تحديث قائمة التعديلات والتعليقات</button>
+
+  <div id="status">جاري التهيئة...</div>
+  <div id="list"></div>
+
+  <!-- Rejection Reason Modal -->
+  <div id="modal">
+    <div class="modal-content">
+      <h4 style="margin: 0 0 8px 0;">سبب رفض التعديل / حذف التعليق</h4>
+      <textarea id="rejectReason" rows="3" placeholder="اشرح باختصار لماذا تعديل الذكاء الاصطناعي غير صحيح..."></textarea>
+      <div class="actions">
+        <button class="btn-reject" id="confirmRejectBtn" onclick="confirmReject()">تأكيد الرفض وإرسال</button>
+        <button class="btn-locate" onclick="closeModal()">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURATION: Paste your Google Apps Script Web App URL below
+    // =========================================================================
+    const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbzxaPlehoYoQhv_z8x474aVtkhaSidLxBAL4gadjCNrnym-IUu2Q0tB4iUa5SR5OSrO/exec";
+
+    let currentItems = [];
+    let pendingRejectItem = null;
+
+    Office.onReady((info) => {
+      if (info.host === Office.HostType.Word) {
+        // Restore saved reviewer name from browser localStorage
+        document.getElementById("reviewerName").value = localStorage.getItem("reviewerName") || "";
+
+        // Check WordApi 1.6 support for Tracked Changes
+        if (!Office.context.requirements.isSetSupported("WordApi", "1.6")) {
+          document.getElementById("apiWarning").style.display = "block";
+        }
+        loadItems();
+      }
+    });
+
+    /**
+     * Extracts the active Word document filename cleanly.
+     */
+    function getDocumentName() {
+      try {
+        const url = Office.context.document.url;
+        if (url) {
+          return decodeURIComponent(url.split(/[\\/]/).pop());
+        }
+      } catch (e) {
+        console.warn("Could not read document URL:", e);
+      }
+      return "Unsaved Document";
+    }
+
+    /**
+     * Reads all Comments and Tracked Changes from the active Word document.
+     */
+    async function loadItems() {
+      const listDiv = document.getElementById("list");
+      const statusDiv = document.getElementById("status");
+      listDiv.innerHTML = "";
+      currentItems = [];
+      statusDiv.innerText = "جاري قراءة الملف...";
+
+      try {
+        await Word.run(async (context) => {
+          // 1. Load Comments (WordApi 1.4+)
+          const comments = context.document.body.getComments();
+          comments.load("items");
+          await context.sync();
+
+          const commentMeta = comments.items.map((c, idx) => {
+            c.load("content, authorName");
+            const para = c.getRange().paragraphs.getFirstOrNullObject();
+            para.load("text");
+            return { c, para, idx };
+          });
+
+          // 2. Load Tracked Changes (WordApi 1.6+)
+          let changeMeta = [];
+          if (Office.context.requirements.isSetSupported("WordApi", "1.6")) {
+            const changes = context.document.body.getTrackedChanges();
+            changes.load("items");
+            await context.sync();
+
+            changeMeta = changes.items.map((ch, idx) => {
+              ch.load("text, author, type");
+              const para = ch.getRange().paragraphs.getFirstOrNullObject();
+              para.load("text");
+              return { ch, para, idx };
+            });
+          }
+
+          await context.sync();
+
+          // Map Comments
+          commentMeta.forEach((item) => {
+            currentItems.push({
+              kind: "comment",
+              index: item.idx,
+              typeLabel: "Comment",
+              aiText: item.c.content,
+              originalContext: item.para.isNullObject ? "" : item.para.text
+            });
+          });
+
+          // Map Tracked Changes
+          changeMeta.forEach((item) => {
+            currentItems.push({
+              kind: "change",
+              index: item.idx,
+              typeLabel: `TrackChange (${item.ch.type})`,
+              aiText: item.ch.text,
+              originalContext: item.para.isNullObject ? "" : item.para.text
+            });
+          });
+        });
+
+        renderList();
+        statusDiv.innerText = `تم العثور على ${currentItems.length} عنصر للمراجعة.`;
+      } catch (error) {
+        statusDiv.innerText = "حدث خطأ: " + error.message;
+        console.error(error);
+      }
+    }
+
+    /**
+     * Renders cards in the Task Pane UI.
+     */
+    function renderList() {
+      const listDiv = document.getElementById("list");
+      if (currentItems.length === 0) {
+        listDiv.innerHTML = "<p style='text-align:center; color:#777; font-size:13px;'>لا توجد تعديلات أو تعليقات حالياً 🎉</p>";
+        return;
+      }
+
+      currentItems.forEach((item, i) => {
+        const badgeClass = item.kind === "comment" ? "badge-comment" : "badge-change";
+        const snippet = item.originalContext.length > 160
+          ? item.originalContext.substring(0, 160) + "..."
+          : item.originalContext;
+
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <span class="badge ${badgeClass}">${escapeHtml(item.typeLabel)}</span>
+          <div class="ai-text">${escapeHtml(item.aiText)}</div>
+          <div class="context-text"><strong>السياق:</strong> ${escapeHtml(snippet)}</div>
+          <div class="actions">
+            <button class="btn-locate" onclick="locateItem(${i})">👁️ عرض</button>
+            ${item.kind === "change" ? `<button class="btn-accept" onclick="acceptItem(${i})">✅ قبول</button>` : ""}
+            <button class="btn-reject" onclick="openRejectModal(${i})">❌ رفض وحذف</button>
+          </div>
+        `;
+        listDiv.appendChild(card);
+      });
+    }
+
+    /**
+     * Scrolls Word to and highlights the selected comment or tracked change.
+     */
+    async function locateItem(i) {
+      const item = currentItems[i];
+      await Word.run(async (context) => {
+        if (item.kind === "comment") {
+          const comments = context.document.body.getComments();
+          comments.load("items");
+          await context.sync();
+          comments.items[item.index].getRange().select();
+        } else {
+          const changes = context.document.body.getTrackedChanges();
+          changes.load("items");
+          await context.sync();
+          changes.items[item.index].getRange().select();
+        }
+        await context.sync();
+      });
+    }
+
+    /**
+     * Accepts a Tracked Change in Word without logging a rejection.
+     */
+    async function acceptItem(i) {
+      const item = currentItems[i];
+      await Word.run(async (context) => {
+        const changes = context.document.body.getTrackedChanges();
+        changes.load("items");
+        await context.sync();
+        changes.items[item.index].accept();
+        await context.sync();
+      });
+      loadItems();
+    }
+
+    function openRejectModal(i) {
+      pendingRejectItem = currentItems[i];
+      document.getElementById("rejectReason").value = "";
+      document.getElementById("modal").style.display = "block";
+      document.getElementById("rejectReason").focus();
+    }
+
+    function closeModal() {
+      document.getElementById("modal").style.display = "none";
+      pendingRejectItem = null;
+    }
+
+    /**
+     * Rejects/Deletes the item in Word and sends the feedback payload to Google Sheets.
+     */
+    async function confirmReject() {
+      const reason = document.getElementById("rejectReason").value.trim();
+      if (!reason) {
+        alert("من فضلك اكتب سبب الرفض أولاً.");
+        return;
+      }
+
+      const reviewer = document.getElementById("reviewerName").value.trim() || "مدقق";
+      localStorage.setItem("reviewerName", reviewer);
+
+      const confirmBtn = document.getElementById("confirmRejectBtn");
+      confirmBtn.disabled = true;
+      confirmBtn.innerText = "جاري الإرسال...";
+
+      const item = pendingRejectItem;
+
+      try {
+        // 1. Apply Rejection / Deletion inside the Word document
+        await Word.run(async (context) => {
+          if (item.kind === "comment") {
+            const comments = context.document.body.getComments();
+            comments.load("items");
+            await context.sync();
+            comments.items[item.index].delete();
+          } else {
+            const changes = context.document.body.getTrackedChanges();
+            changes.load("items");
+            await context.sync();
+            changes.items[item.index].reject();
+          }
+          await context.sync();
+        });
+
+        // 2. POST feedback to Google Sheets
+        // NOTE: 'text/plain' is intentionally used to avoid CORS preflight (OPTIONS) failures on Google Apps Script.
+        await fetch(GOOGLE_SHEET_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            docName: getDocumentName(),
+            reviewer: reviewer,
+            type: item.typeLabel,
+            originalContext: item.originalContext,
+            aiText: item.aiText,
+            reason: reason
+          })
+        });
+
+        closeModal();
+        loadItems();
+      } catch (err) {
+        alert("حدث خطأ أثناء التنفيذ: " + err.message);
+        console.error(err);
+      } finally {
+        confirmBtn.disabled = false;
+        confirmBtn.innerText = "تأكيد الرفض وإرسال";
+      }
+    }
+
+    /**
+     * Escapes HTML characters to prevent XSS or rendering issues.
+     */
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.innerText = text || "";
+      return div.innerHTML;
+    }
+  </script>
+</body>
+</html>
