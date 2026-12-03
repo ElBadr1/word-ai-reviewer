@@ -16,7 +16,7 @@
     }
     h3 { margin: 0 0 10px 0; color: #0f4c81; font-size: 16px; }
     label { font-size: 12px; font-weight: bold; display: block; margin-bottom: 4px; }
-    input, textarea {
+    input, textarea, select {
       width: 100%;
       box-sizing: border-box;
       padding: 8px;
@@ -114,16 +114,37 @@
   <div id="list"></div>
 
   <!-- Rejection Reason Modal -->
-  <div id="modal">
-    <div class="modal-content">
-      <h4 style="margin: 0 0 8px 0;">سبب رفض التعديل / حذف التعليق</h4>
-      <textarea id="rejectReason" rows="3" placeholder="اشرح باختصار لماذا تعديل الذكاء الاصطناعي غير صحيح..."></textarea>
-      <div class="actions">
-        <button class="btn-reject" id="confirmRejectBtn" onclick="confirmReject()">تأكيد الرفض وإرسال</button>
-        <button class="btn-locate" onclick="closeModal()">إلغاء</button>
-      </div>
+<div id="modal">
+  <div class="modal-content">
+    <h4 style="margin: 0 0 8px 0;">سبب رفض التعديل / حذف التعليق</h4>
+
+    <label for="errorCategory">اختر تصنيف الخطأ:</label>
+
+    <select id="errorCategory" onchange="toggleOtherReason()">
+      <option value="" selected disabled>اختر التصنيف</option>
+      <option value="Category 1">التصنيف الأول</option>
+      <option value="Category 2">التصنيف الثاني</option>
+      <option value="Category 3">التصنيف الثالث</option>
+      <option value="Other">أخرى</option>
+    </select>
+
+    <div id="otherReasonContainer" style="display: none;">
+      <label for="rejectReason">يرجى توضيح السبب:</label>
+      <textarea
+        id="rejectReason"
+        rows="3"
+        placeholder="اكتب وصفًا مختصرًا..."
+      ></textarea>
+    </div>
+
+    <div class="actions">
+      <button class="btn-reject" id="confirmRejectBtn" onclick="confirmReject()">
+        تأكيد الرفض وإرسال
+      </button>
+      <button class="btn-locate" onclick="closeModal()">إلغاء</button>
     </div>
   </div>
+</div>
 
   <script>
     // =========================================================================
@@ -302,12 +323,29 @@
       loadItems();
     }
 
-    function openRejectModal(i) {
-      pendingRejectItem = currentItems[i];
-      document.getElementById("rejectReason").value = "";
-      document.getElementById("modal").style.display = "block";
-      document.getElementById("rejectReason").focus();
-    }
+   function openRejectModal(i) {
+  pendingRejectItem = currentItems[i];
+
+  document.getElementById("errorCategory").value = "";
+  document.getElementById("rejectReason").value = "";
+  document.getElementById("otherReasonContainer").style.display = "none";
+
+  document.getElementById("modal").style.display = "block";
+  document.getElementById("errorCategory").focus();
+}
+
+function toggleOtherReason() {
+  const category = document.getElementById("errorCategory").value;
+  const otherContainer = document.getElementById("otherReasonContainer");
+
+  otherContainer.style.display = category === "Other" ? "block" : "none";
+
+  if (category !== "Other") {
+    document.getElementById("rejectReason").value = "";
+  } else {
+    document.getElementById("rejectReason").focus();
+  }
+}
 
     function closeModal() {
       document.getElementById("modal").style.display = "none";
@@ -318,11 +356,22 @@
      * Rejects/Deletes the item in Word and sends the feedback payload to Google Sheets.
      */
     async function confirmReject() {
-      const reason = document.getElementById("rejectReason").value.trim();
-      if (!reason) {
-        alert("من فضلك اكتب سبب الرفض أولاً.");
-        return;
-      }
+      const category = document.getElementById("errorCategory").value;
+      const otherDescription = document.getElementById("rejectReason").value.trim();
+
+if (!category) {
+  alert("من فضلك اختر تصنيف الخطأ أولاً.");
+  return;
+}
+
+if (category === "Other" && !otherDescription) {
+  alert("من فضلك اكتب وصف السبب أولاً.");
+  return;
+}
+
+const reason = category === "Other"
+  ? "Other: " + otherDescription
+  : category;
 
       const reviewer = document.getElementById("reviewerName").value.trim() || "مدقق";
       localStorage.setItem("reviewerName", reviewer);
