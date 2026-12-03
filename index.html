@@ -363,8 +363,10 @@ if (!category) {
   return;
 }
 
-if (category === "Other" && !otherDescription) {
-  alert("من فضلك اكتب وصف السبب أولاً.");
+// التحقق من كتابة السبب عند اختيار أخرى
+if (category === "أخرى" && !otherDescription) {
+  alert("من فضلك اكتب سبب الرفض.");
+  document.getElementById("rejectReason").focus();
   return;
 }
 
