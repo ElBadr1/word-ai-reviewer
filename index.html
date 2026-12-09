@@ -185,6 +185,7 @@
      * Reads all Comments and Tracked Changes from the active Word document.
      */
     async function loadItems() {
+      console.time("LOAD ITEMS"); // Estimate Time
       const listDiv = document.getElementById("list");
       const statusDiv = document.getElementById("status");
       listDiv.innerHTML = "";
@@ -251,6 +252,7 @@
         statusDiv.innerText = "حدث خطأ: " + error.message;
         console.error(error);
       }
+      console.timeEnd("LOAD ITEMS"); // Estimate Time
     }
 
     /**
@@ -338,7 +340,7 @@ function closeModal() {
 }
 
 async function confirmReject() {
-
+console.time("TOTAL REJECT TIME"); // Estimate Time
   // 1. Read category and explanation
   const category = document.getElementById("errorCategory").value;
   const reason = document.getElementById("rejectReason").value.trim();
@@ -368,6 +370,7 @@ async function confirmReject() {
   const item = pendingRejectItem;
 
   try {
+    console.time("WORD PROCESSING");// Estimate Time
     // 4. Apply rejection inside Word
     await Word.run(async (context) => {
       if (item.kind === "comment") {
@@ -384,7 +387,9 @@ async function confirmReject() {
 
       await context.sync();
     });
+    console.timeEnd("WORD PROCESSING");// Estimate Time
 
+    console.time("GOOGLE SHEETS REQUEST");// Estimate Time
     // 5. Send category and explanation separately
     await fetch(GOOGLE_SHEET_URL, {
       method: "POST",
@@ -401,6 +406,7 @@ async function confirmReject() {
         reason: reason
       })
     });
+    console.timeEnd("GOOGLE SHEETS REQUEST"); // Estimate Time
 
     closeModal();
     loadItems();
@@ -413,6 +419,7 @@ async function confirmReject() {
     confirmBtn.disabled = false;
     confirmBtn.innerText = "تأكيد الرفض وإرسال";
   }
+  console.timeEnd("TOTAL REJECT TIME"); // Estimate Time
 }
 
 
