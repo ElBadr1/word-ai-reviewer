@@ -120,20 +120,19 @@
 
     <label for="errorCategory">اختر تصنيف الخطأ:</label>
 
-    <select id="errorCategory" onchange="toggleOtherReason()">
-        <option value="" selected disabled>اختر تصنيف الخطأ</option>
-        <option value="خطأ نحوي.">خطأ نحوي.</option>
-        <option value="خطأ إملائي">خطأ إملائي</option>
-        <option value="تغيير المعنى">تغيير المعنى</option>
-        <option value="أخرى">أخرى</option>
-    </select>
-
-    <div id="otherReasonContainer" style="display: none;">
-      <label for="rejectReason">يرجى توضيح السبب:</label>
+      <select id="errorCategory">
+        <option value="" selected disabled>اختر التصنيف</option>
+        <option value="خطأ في فهم السياق">خطأ في فهم السياق</option>
+        <option value="اختيار عميل">اختيار عميل</option>
+        <option value="أسلوب العميل">أسلوب العميل</option>
+      </select>
+      
+      <label for="rejectReason">سبب اختيار هذا التصنيف:</label>
+      
       <textarea
         id="rejectReason"
         rows="3"
-        placeholder="اكتب وصفًا مختصرًا..."
+        placeholder="اكتب شرحًا مختصرًا لسبب اختيار التصنيف..."
       ></textarea>
     </div>
 
@@ -323,26 +322,30 @@
       loadItems();
     }
 
-   function openRejectModal(i) {
-  pendingRejectItem = currentItems[i];
-
-  document.getElementById("errorCategory").value = "";
-  document.getElementById("rejectReason").value = "";
-  document.getElementById("otherReasonContainer").style.display = "none";
-
-  document.getElementById("modal").style.display = "block";
-  document.getElementById("errorCategory").focus();
-}
+    function openRejectModal(i) {
+      pendingRejectItem = currentItems[i];
+    
+      document.getElementById("errorCategory").value = "";
+      document.getElementById("rejectReason").value = "";
+    
+      document.getElementById("modal").style.display = "block";
+      document.getElementById("errorCategory").focus();
+    }
 
 function toggleOtherReason() {
   const category = document.getElementById("errorCategory").value;
-  const otherContainer = document.getElementById("otherReasonContainer");
-
-   otherContainer.style.display = category === "أخرى" ? "block" : "none";
-  if (category !== "أخرى") {
-    document.getElementById("rejectReason").value = "";
-  } else {
+  const reason = document.getElementById("rejectReason").value.trim();
+  
+  if (!category) {
+    alert("من فضلك اختر تصنيف الخطأ أولاً.");
+    document.getElementById("errorCategory").focus();
+    return;
+  }
+  
+  if (!reason) {
+    alert("من فضلك اكتب سبب اختيار التصنيف.");
     document.getElementById("rejectReason").focus();
+    return;
   }
 }
 
@@ -358,21 +361,21 @@ function toggleOtherReason() {
       const category = document.getElementById("errorCategory").value;
       const otherDescription = document.getElementById("rejectReason").value.trim();
 
-if (!category) {
-  alert("من فضلك اختر تصنيف الخطأ أولاً.");
-  return;
-}
+      if (!category) {
+        alert("من فضلك اختر تصنيف الخطأ أولاً.");
+        return;
+      }
 
 // التحقق من كتابة السبب عند اختيار أخرى
-if (category === "أخرى" && !otherDescription) {
-  alert("من فضلك اكتب سبب الرفض.");
-  document.getElementById("rejectReason").focus();
-  return;
-}
+      if (category === "أخرى" && !otherDescription) {
+        alert("من فضلك اكتب سبب الرفض.");
+        document.getElementById("rejectReason").focus();
+        return;
+      }
 
-const reason = category === "أخرى"
-  ? "أخرى: " + otherDescription
-  : category;
+      const reason = category === "أخرى"
+        ? "أخرى: " + otherDescription
+        : category;
 
       const reviewer = document.getElementById("reviewerName").value.trim() || "مدقق";
       localStorage.setItem("reviewerName", reviewer);
@@ -411,6 +414,7 @@ const reason = category === "أخرى"
             type: item.typeLabel,
             originalContext: item.originalContext,
             aiText: item.aiText,
+            errorCategory: category,
             reason: reason
           })
         });
