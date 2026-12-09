@@ -322,113 +322,99 @@
       loadItems();
     }
 
-    function openRejectModal(i) {
-      pendingRejectItem = currentItems[i];
-    
-      document.getElementById("errorCategory").value = "";
-      document.getElementById("rejectReason").value = "";
-    
-      document.getElementById("modal").style.display = "block";
-      document.getElementById("errorCategory").focus();
-    }
 
-function toggleOtherReason() {
+function openRejectModal(i) {
+  pendingRejectItem = currentItems[i];
+
+  document.getElementById("errorCategory").value = "";
+  document.getElementById("rejectReason").value = "";
+
+  document.getElementById("modal").style.display = "block";
+  document.getElementById("errorCategory").focus();
+}
+
+function closeModal() {
+  document.getElementById("modal").style.display = "none";
+  pendingRejectItem = null;
+}
+
+async function confirmReject() {
+
+  // 1. Read category and explanation
   const category = document.getElementById("errorCategory").value;
   const reason = document.getElementById("rejectReason").value.trim();
-  
+
+  // 2. Validate category
   if (!category) {
     alert("من فضلك اختر تصنيف الخطأ أولاً.");
     document.getElementById("errorCategory").focus();
     return;
   }
-  
+
+  // 3. Explanation is mandatory for ALL categories
   if (!reason) {
     alert("من فضلك اكتب سبب اختيار التصنيف.");
     document.getElementById("rejectReason").focus();
     return;
   }
+
+  const reviewer = document.getElementById("reviewerName").value.trim() || "مدقق";
+  localStorage.setItem("reviewerName", reviewer);
+
+  const confirmBtn = document.getElementById("confirmRejectBtn");
+  confirmBtn.disabled = true;
+  confirmBtn.innerText = "جاري الإرسال...";
+
+  const item = pendingRejectItem;
+
+  try {
+    // 4. Apply rejection inside Word
+    await Word.run(async (context) => {
+      if (item.kind === "comment") {
+        const comments = context.document.body.getComments();
+        comments.load("items");
+        await context.sync();
+        comments.items[item.index].delete();
+      } else {
+        const changes = context.document.body.getTrackedChanges();
+        changes.load("items");
+        await context.sync();
+        changes.items[item.index].reject();
+      }
+
+      await context.sync();
+    });
+
+    // 5. Send category and explanation separately
+    await fetch(GOOGLE_SHEET_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/plain;charset=utf-8"
+      },
+      body: JSON.stringify({
+        docName: getDocumentName(),
+        reviewer: reviewer,
+        type: item.typeLabel,
+        originalContext: item.originalContext,
+        aiText: item.aiText,
+        errorCategory: category,
+        reason: reason
+      })
+    });
+
+    closeModal();
+    loadItems();
+
+  } catch (err) {
+    alert("حدث خطأ أثناء التنفيذ: " + err.message);
+    console.error(err);
+
+  } finally {
+    confirmBtn.disabled = false;
+    confirmBtn.innerText = "تأكيد الرفض وإرسال";
+  }
 }
 
-    function closeModal() {
-      document.getElementById("modal").style.display = "none";
-      pendingRejectItem = null;
-    }
-
-    /**
-     * Rejects/Deletes the item in Word and sends the feedback payload to Google Sheets.
-     */
-    async function confirmReject() {
-      const category = document.getElementById("errorCategory").value;
-      const otherDescription = document.getElementById("rejectReason").value.trim();
-
-      if (!category) {
-        alert("من فضلك اختر تصنيف الخطأ أولاً.");
-        return;
-      }
-
-// التحقق من كتابة السبب عند اختيار أخرى
-      if (category === "أخرى" && !otherDescription) {
-        alert("من فضلك اكتب سبب الرفض.");
-        document.getElementById("rejectReason").focus();
-        return;
-      }
-
-      const reason = category === "أخرى"
-        ? "أخرى: " + otherDescription
-        : category;
-
-      const reviewer = document.getElementById("reviewerName").value.trim() || "مدقق";
-      localStorage.setItem("reviewerName", reviewer);
-
-      const confirmBtn = document.getElementById("confirmRejectBtn");
-      confirmBtn.disabled = true;
-      confirmBtn.innerText = "جاري الإرسال...";
-
-      const item = pendingRejectItem;
-
-      try {
-        // 1. Apply Rejection / Deletion inside the Word document
-        await Word.run(async (context) => {
-          if (item.kind === "comment") {
-            const comments = context.document.body.getComments();
-            comments.load("items");
-            await context.sync();
-            comments.items[item.index].delete();
-          } else {
-            const changes = context.document.body.getTrackedChanges();
-            changes.load("items");
-            await context.sync();
-            changes.items[item.index].reject();
-          }
-          await context.sync();
-        });
-
-        // 2. POST feedback to Google Sheets
-        // NOTE: 'text/plain' is intentionally used to avoid CORS preflight (OPTIONS) failures on Google Apps Script.
-        await fetch(GOOGLE_SHEET_URL, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({
-            docName: getDocumentName(),
-            reviewer: reviewer,
-            type: item.typeLabel,
-            originalContext: item.originalContext,
-            aiText: item.aiText,
-            errorCategory: category,
-            reason: reason
-          })
-        });
-
-        closeModal();
-        loadItems();
-      } catch (err) {
-        alert("حدث خطأ أثناء التنفيذ: " + err.message);
-        console.error(err);
-      } finally {
-        confirmBtn.disabled = false;
-        confirmBtn.innerText = "تأكيد الرفض وإرسال";
-      }
-    }
 
     /**
      * Escapes HTML characters to prevent XSS or rendering issues.
