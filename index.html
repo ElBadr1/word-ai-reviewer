@@ -391,7 +391,7 @@ console.time("TOTAL REJECT TIME"); // Estimate Time
 
     console.time("GOOGLE SHEETS REQUEST");// Estimate Time
     // 5. Send category and explanation separately
-    await fetch(GOOGLE_SHEET_URL, {
+    const response = await fetch(GOOGLE_SHEET_URL, {
       method: "POST",
       headers: {
         "Content-Type": "text/plain;charset=utf-8"
