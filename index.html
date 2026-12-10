@@ -410,6 +410,8 @@ console.time("TOTAL REJECT TIME"); // Estimate Time
     // Time Of Apps Script
     const result = await response.json();
 
+    console.log("FULL APPS SCRIPT RESPONSE:", result);
+    console.log("RESPONSE KEYS:", Object.keys(result));
     console.log("GOOGLE APPS SCRIPT STATUS:", result.status);
     console.table(result.timings);
     
