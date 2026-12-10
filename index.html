@@ -407,7 +407,15 @@ console.time("TOTAL REJECT TIME"); // Estimate Time
       })
     });
     console.timeEnd("GOOGLE SHEETS REQUEST"); // Estimate Time
+    // Time Of Apps Script
+    const result = await response.json();
 
+    console.log("GOOGLE APPS SCRIPT STATUS:", result.status);
+    console.table(result.timings);
+    
+    if (result.status !== "success") {
+      throw new Error(result.message || "Apps Script failed");
+    }
     closeModal();
     loadItems();
 
