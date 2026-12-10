@@ -354,11 +354,11 @@ console.time("TOTAL REJECT TIME"); // Estimate Time
 
   // 3. Explanation is mandatory for ALL categories
   
-  if (reason) {  // make it non-mandatory
+  /* if (!reason) {  // make Explanation is optional
     alert("من فضلك اكتب سبب اختيار التصنيف.");
     document.getElementById("rejectReason").focus();
     return;
-  }
+  }*/
 
   const reviewer = document.getElementById("reviewerName").value.trim() || "مدقق";
   localStorage.setItem("reviewerName", reviewer);
