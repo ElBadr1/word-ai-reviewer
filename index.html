@@ -157,7 +157,8 @@
       if (info.host === Office.HostType.Word) {
         // Restore saved reviewer name from browser localStorage
         document.getElementById("reviewerName").value = localStorage.getItem("reviewerName") || "";
-
+       // Start Google Apps Script connection in the background
+          warmUpGoogleSheet();
         // Check WordApi 1.6 support for Tracked Changes
         if (!Office.context.requirements.isSetSupported("WordApi", "1.6")) {
           document.getElementById("apiWarning").style.display = "block";
@@ -432,7 +433,28 @@ console.time("TOTAL REJECT TIME"); // Estimate Time
   console.timeEnd("TOTAL REJECT TIME"); // Estimate Time
 }
 
+    // Warm up Google Apps Script connection on add-in startup
+   // to prepare the service before the first actual data submission.
+async function warmUpGoogleSheet() {
+  try {
+    const response = await fetch(GOOGLE_SHEET_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/plain;charset=utf-8"
+      },
+      body: JSON.stringify({
+        action: "ping"
+      })
+    });
 
+    const result = await response.json();
+
+    console.log("GOOGLE SHEETS WARM-UP:", result.status);
+
+    } catch (error) {
+      console.error("WARM-UP FAILED:", error);
+  }
+}
     /**
      * Escapes HTML characters to prevent XSS or rendering issues.
      */
